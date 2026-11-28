@@ -23,8 +23,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# โหลดโมเดล Buffalo_l (RetinaFace + ArcFace) พร้อม Multi-core CPU Optimization
-print("🚀 Initializing InsightFace Buffalo_l Engine...")
+# Initialize Buffalo_l (RetinaFace + ArcFace) with multi-core optimization
+print("Initializing InsightFace Buffalo_l engine...")
 import onnxruntime as ort
 sess_options = ort.SessionOptions()
 sess_options.intra_op_num_threads = os.cpu_count() or 8
@@ -37,7 +37,7 @@ face_app = FaceAnalysis(
     session_options=sess_options
 )
 face_app.prepare(ctx_id=0, det_size=(640, 640))
-print("✅ Buffalo_l Ready with Full Multithreading Optimization!")
+print("InsightFace Buffalo_l engine ready.")
 
 SIMILARITY_THRESHOLD = 0.45
 
