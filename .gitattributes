@@ -1,0 +1,2 @@
+# Ignore static web assets from GitHub language statistics
+static/* linguist-vendored
