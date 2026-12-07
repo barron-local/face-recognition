@@ -201,3 +201,16 @@ def index():
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("web_app:app", host="0.0.0.0", port=8000, reload=False)
+
+
+@app.post("/api/preview")
+async def preview_image(file: UploadFile = File(...)):
+    import io
+    from fastapi.responses import Response
+    from PIL import Image
+    data = await file.read()
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    im.thumbnail((400, 400))
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", quality=85)
+    return Response(content=buf.getvalue(), media_type="image/jpeg")

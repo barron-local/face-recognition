@@ -193,7 +193,12 @@ async function onUploadScan(event) {
     if (placeholder) placeholder.style.display = 'none';
 
     const img = new Image();
-    img.src = URL.createObjectURL(file);
+    if (/\.(heic|heif)$/i.test(file.name)) {
+      const fd = new FormData(); fd.append('file', file);
+      fetch('/api/preview', { method: 'POST', body: fd }).then(r => r.blob()).then(b => { img.src = URL.createObjectURL(b); });
+    } else {
+      img.src = URL.createObjectURL(file);
+    }
     img.onload = () => {
       const video = document.getElementById('videoElement');
       video.style.display = 'none';
