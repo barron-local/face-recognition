@@ -36,7 +36,7 @@
             <div class="controls">
               <button class="btn primary" id="camActionBtn" onclick="toggleCam()">Start Camera</button>
               <button class="btn" onclick="document.getElementById('staticFileInput').click()">Upload Image</button>
-              <input type="file" id="staticFileInput" accept="image/*" style="display:none;" onchange="onUploadScan(event)">
+              <input type="file" id="staticFileInput" accept="image/*,.heic,.heif" style="display:none;" onchange="onUploadScan(event)">
             </div>
           </div>
 
@@ -79,7 +79,7 @@
                   <span class="upload-sub" id="imgUploadSub">JPG, PNG or WebP</span>
                 </div>
               </div>
-              <input type="file" id="imgUpload" accept="image/*" style="display:none;" onchange="onSelectImage(event)">
+              <input type="file" id="imgUpload" accept="image/*,.heic,.heif" style="display:none;" onchange="onSelectImage(event)">
             </div>
 
             <button type="submit" class="btn primary" id="submitBtn">Save Record</button>

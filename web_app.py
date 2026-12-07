@@ -1,8 +1,13 @@
 import os
+import io
 import json
 import base64
 import numpy as np
 import cv2
+from PIL import Image, ImageOps
+import pillow_heif
+
+pillow_heif.register_heif_opener()
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -44,6 +49,13 @@ SIMILARITY_THRESHOLD = 0.45
 def decode_image_bytes(image_bytes):
     nparr = np.frombuffer(image_bytes, np.uint8)
     img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    if img is None:
+        try:
+            pil_img = Image.open(io.BytesIO(image_bytes))
+            pil_img = ImageOps.exif_transpose(pil_img).convert("RGB")
+            img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+        except Exception:
+            return None
     return img
 
 def decode_base64_image(b64_string):
