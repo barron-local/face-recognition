@@ -59,10 +59,14 @@ async function runCameraLoop() {
   while (cameraRunning) {
     if (video.videoWidth && !analyzing) {
       analyzing = true;
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      offscreen.width = video.videoWidth;
-      offscreen.height = video.videoHeight;
+      if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+      }
+      if (offscreen.width !== video.videoWidth || offscreen.height !== video.videoHeight) {
+        offscreen.width = video.videoWidth;
+        offscreen.height = video.videoHeight;
+      }
 
       offCtx.drawImage(video, 0, 0);
       const b64 = offscreen.toDataURL('image/jpeg', 0.85);
@@ -73,6 +77,7 @@ async function runCameraLoop() {
         const res = await fetch('/api/recognize', { method: 'POST', body: fd });
         const data = await res.json();
 
+        if (!cameraRunning) break;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         displayFaces(data.faces, ctx);
       } catch (err) {
