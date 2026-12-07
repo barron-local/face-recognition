@@ -49,12 +49,72 @@ async function toggleCam() {
   }
 }
 
+let latestFaces = [];
+let smoothedFaces = [];
+let renderRafId = null;
+
+function drawFaceBoxes(faces, ctx) {
+  if (!faces || faces.length === 0) return;
+  faces.forEach((f, idx) => {
+    const [x1, y1, x2, y2] = f.bbox;
+    const matched = f.matched;
+    const indexLabel = `#${idx + 1}`;
+    const isPrimary = (idx === 0);
+
+    ctx.strokeStyle = matched ? '#2e7d32' : '#c62828';
+    ctx.lineWidth = isPrimary ? 2.5 : 1.5;
+    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+
+    const badgeText = `${indexLabel} ${matched ? f.name : 'Unknown'}`;
+    ctx.font = '12px Inter, sans-serif';
+    const textWidth = ctx.measureText(badgeText).width;
+
+    ctx.fillStyle = matched ? '#2e7d32' : '#c62828';
+    ctx.fillRect(x1, Math.max(0, y1 - 20), textWidth + 10, 20);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(badgeText, x1 + 5, Math.max(14, y1 - 5));
+  });
+}
+
+function startSmoothOverlayLoop() {
+  const canvas = document.getElementById('overlayCanvas');
+  const ctx = canvas.getContext('2d');
+  const lerp = 0.35;
+
+  function render() {
+    if (!cameraRunning) return;
+    if (latestFaces.length === 0) {
+      smoothedFaces = [];
+    } else {
+      if (smoothedFaces.length !== latestFaces.length) {
+        smoothedFaces = latestFaces.map(f => ({ ...f, bbox: [...f.bbox] }));
+      } else {
+        smoothedFaces = latestFaces.map((target, i) => {
+          const prev = smoothedFaces[i];
+          return {
+            ...target,
+            bbox: target.bbox.map((v, j) => prev.bbox[j] + (v - prev.bbox[j]) * lerp)
+          };
+        });
+      }
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawFaceBoxes(smoothedFaces, ctx);
+    renderRafId = requestAnimationFrame(render);
+  }
+
+  if (renderRafId) cancelAnimationFrame(renderRafId);
+  renderRafId = requestAnimationFrame(render);
+}
+
 async function runCameraLoop() {
   const video = document.getElementById('videoElement');
   const canvas = document.getElementById('overlayCanvas');
-  const ctx = canvas.getContext('2d');
   const offscreen = document.createElement('canvas');
   const offCtx = offscreen.getContext('2d');
+
+  startSmoothOverlayLoop();
 
   while (cameraRunning) {
     if (video.videoWidth && !analyzing) {
@@ -63,13 +123,16 @@ async function runCameraLoop() {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
       }
-      if (offscreen.width !== video.videoWidth || offscreen.height !== video.videoHeight) {
-        offscreen.width = video.videoWidth;
-        offscreen.height = video.videoHeight;
+
+      const targetW = Math.min(480, video.videoWidth);
+      const targetH = Math.round(video.videoHeight * (targetW / video.videoWidth));
+      if (offscreen.width !== targetW || offscreen.height !== targetH) {
+        offscreen.width = targetW;
+        offscreen.height = targetH;
       }
 
-      offCtx.drawImage(video, 0, 0);
-      const b64 = offscreen.toDataURL('image/jpeg', 0.85);
+      offCtx.drawImage(video, 0, 0, targetW, targetH);
+      const b64 = offscreen.toDataURL('image/jpeg', 0.7);
 
       try {
         const fd = new FormData();
@@ -78,14 +141,31 @@ async function runCameraLoop() {
         const data = await res.json();
 
         if (!cameraRunning) break;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        displayFaces(data.faces, ctx);
+        const scaleX = canvas.width / targetW;
+        const scaleY = canvas.height / targetH;
+        const scaledFaces = (data.faces || []).map(f => ({
+          ...f,
+          bbox: [
+            f.bbox[0] * scaleX,
+            f.bbox[1] * scaleY,
+            f.bbox[2] * scaleX,
+            f.bbox[3] * scaleY
+          ]
+        }));
+        scaledFaces.sort((a, b) => {
+          const areaA = (a.bbox[2] - a.bbox[0]) * (a.bbox[3] - a.bbox[1]);
+          const areaB = (b.bbox[2] - b.bbox[0]) * (b.bbox[3] - b.bbox[1]);
+          return areaB - areaA;
+        });
+
+        latestFaces = scaledFaces;
+        displayFaces(scaledFaces, null);
       } catch (err) {
         console.error(err);
       }
       analyzing = false;
     }
-    await new Promise(r => setTimeout(r, 120));
+    await new Promise(r => setTimeout(r, 20));
   }
 }
 
@@ -105,23 +185,13 @@ function displayFaces(faces, ctx) {
   });
 
   faces.forEach((f, idx) => {
-    const [x1, y1, x2, y2] = f.bbox;
     const matched = f.matched;
     const indexLabel = `#${idx + 1}`;
     const isPrimary = (idx === 0);
 
-    ctx.strokeStyle = matched ? '#2e7d32' : '#c62828';
-    ctx.lineWidth = isPrimary ? 2.5 : 1.5;
-    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-
-    const badgeText = `${indexLabel} ${matched ? f.name : 'Unknown'}`;
-    ctx.font = '12px Inter, sans-serif';
-    const textWidth = ctx.measureText(badgeText).width;
-    
-    ctx.fillStyle = matched ? '#2e7d32' : '#c62828';
-    ctx.fillRect(x1, Math.max(0, y1 - 20), textWidth + 10, 20);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(badgeText, x1 + 5, Math.max(14, y1 - 5));
+    if (ctx) {
+      drawFaceBoxes([f], ctx);
+    }
 
     const card = document.createElement('div');
     card.className = `profile-card ${isPrimary ? 'primary-target' : ''}`;
